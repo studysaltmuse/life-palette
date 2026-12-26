@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>いのちのパレット — 色が遺伝するライフゲーム</title>
+<meta name="description" content="生まれたセルは親3匹の色を混ぜて受け継ぎ、ときどき突然変異する。眺めて、描いて、進化を見守るライフゲーム。">
+<meta name="theme-color" content="#f3efe4">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%231d1a2e'/%3E%3Ccircle cx='35' cy='38' r='15' fill='%23e4572e'/%3E%3Ccircle cx='65' cy='38' r='15' fill='%232a9d8f'/%3E%3Ccircle cx='50' cy='66' r='15' fill='%23e9c46a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f3efe4; --paper-2:#eae3d0; --ink:#26221c; --ink-2:#5c5546;
+  --primary:#31456e; --on-primary:#f7f3e8; --accent:#c24a24; --accent-ink:#9c3a1a;
+  --surface:#fbf8ef; --outline:#cfc5ab; --plate:#1d1a2e;
+  --radius-s:8px; --radius-m:12px; --radius-l:16px; --radius-xl:28px;
+  --shadow:0 1px 2px rgba(38,34,28,.08),0 12px 32px rgba(38,34,28,.14);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);
+  font-family:"Hiragino Sans","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+  line-height:1.65;-webkit-text-size-adjust:100%}
+.skip{position:absolute;left:-999px;top:8px;background:var(--primary);color:var(--on-primary);
+  padding:10px 16px;border-radius:var(--radius-s);z-index:10}
+.skip:focus{left:8px}
+.wrap{max-width:1060px;margin:0 auto;padding:24px 16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 24px;margin:8px 0 16px}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+  font-size:clamp(30px,6vw,46px);line-height:1.15;margin:0;letter-spacing:.02em}
+h1 .en{display:block;font-family:Georgia,serif;font-style:italic;font-weight:400;
+  font-size:15px;color:var(--ink-2);letter-spacing:.14em;margin-top:6px}
+.lede{max-width:34em;margin:0;color:var(--ink-2);font-size:15px}
+.lede b{color:var(--accent-ink)}
+.plate{background:var(--plate);border-radius:var(--radius-xl);padding:12px;box-shadow:var(--shadow);
+  border:1px solid rgba(38,34,28,.35)}
+canvas#board{display:block;width:100%;height:auto;border-radius:var(--radius-l);
+  touch-action:none;cursor:crosshair;background:var(--plate)}
+canvas#board:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{
+  outline:3px solid var(--accent);outline-offset:2px}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:14px 4px 0;font-size:14px;color:var(--ink-2)}
+.stats b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:17px}
+#huebar{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:10px 4px 0;
+  border:1px solid var(--outline);background:var(--paper-2)}
+#huebar div{height:100%;min-width:0}
+.huecap{font-size:12px;color:var(--ink-2);margin:4px 4px 0}
+.panel{background:var(--surface);border:1px solid var(--outline);border-radius:var(--radius-l);
+  box-shadow:var(--shadow);padding:16px;margin-top:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row+.row{margin-top:12px}
+label.lab{font-size:13px;color:var(--ink-2);font-weight:700;margin-right:2px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 18px;border-radius:999px;
+  border:1px solid var(--outline);background:var(--paper);color:var(--ink);cursor:pointer;
+  touch-action:manipulation;transition:background-color .12s ease,transform .12s ease}
+button:hover{background:var(--paper-2)}
+button:active{transform:translateY(1px)}
+button.primary{background:var(--primary);color:var(--on-primary);border-color:var(--primary);font-weight:700}
+button.primary:hover{background:#3d5584}
+button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}
+.swatch{width:44px;height:44px;border-radius:50%;padding:0;border:2px solid rgba(38,34,28,.25)}
+.swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 3px var(--paper),0 0 0 5px var(--ink)}
+input[type=range]{min-height:44px;accent-color:var(--primary);width:150px}
+select{font:inherit;font-size:16px;min-height:44px;border-radius:var(--radius-s);
+  border:1px solid var(--outline);background:var(--paper);color:var(--ink);padding:6px 10px}
+.val{font-variant-numeric:tabular-nums;font-size:14px;color:var(--ink-2);min-width:3.2em}
+.how{margin-top:20px;color:var(--ink-2);font-size:14px;max-width:46em}
+.how h2{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;color:var(--ink);font-size:20px;margin:0 0 6px}
+kbd{background:var(--paper-2);border:1px solid var(--outline);border-bottom-width:2px;
+  border-radius:6px;padding:0 7px;font-family:inherit;font-size:13px}
+footer{margin-top:28px;font-size:13px;color:var(--ink-2)}
+footer a{color:var(--primary)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);opacity:0;pointer-events:none;
+  background:var(--ink);color:var(--paper);padding:10px 20px;border-radius:999px;font-size:14px;
+  transition:opacity .2s ease,transform .2s ease;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#controls">操作へ移動</a>
+<div class="wrap">
+<header>
+  <h1>いのちのパレット<span class="en">LIFE PALETTE</span></h1>
+  <p class="lede">ライフゲームのセルに「色の遺伝」を足しました。生まれた子は<b>親3匹の色を混ぜて</b>受け継ぎ、ときどき突然変異します。描いて、放って、色の系譜がどう広がるか見守ってください。</p>
+</header>
+
+<div class="plate">
+  <canvas id="board" width="960" height="600" tabindex="0"
+    aria-label="ライフゲームの盤面。ドラッグでセルを描けます。スペースで再生と一時停止、Nで1世代進める、Cで消去、Rでランダム配置。"></canvas>
+</div>
+<div class="stats" aria-live="off">
+  <span>世代 <b id="stGen">0</b></span>
+  <span>個体数 <b id="stPop">0</b></span>
+  <span>誕生 <b id="stBorn">0</b></span>
+  <span>突然変異 <b id="stMut">0</b></span>
+  <span>色の多様さ <b id="stDiv">–</b></span>
+</div>
+<div id="huebar" role="img" aria-label="生きているセルの色相の分布"></div>
+<p class="huecap">色相の分布 — どの色の家系が盤面を占めているか</p>
+
+<section class="panel" id="controls" aria-label="操作">
+  <div class="row">
+    <button id="btnPlay" class="primary" aria-pressed="false">▶ 進化させる</button>
+    <button id="btnStep">1世代だけ</button>
+    <button id="btnRandom">ランダムにまく</button>
+    <button id="btnClear">消す</button>
+    <button id="btnPng">絵を保存する</button>
+  </div>
+  <div class="row">
+    <span class="lab" id="brushLab">筆の色</span>
+    <div class="swatches" role="group" aria-labelledby="brushLab" id="swatches"></div>
+    <button id="btnEraser" aria-pressed="false">消しゴム</button>
+  </div>
+  <div class="row">
+    <label class="lab" for="pattern">模様を置く</label>
+    <select id="pattern">
+      <option value="glider">グライダー（歩く）</option>
+      <option value="pulsar">パルサー（脈打つ）</option>
+      <option value="rpent">Rペントミノ（暴れる）</option>
+      <option value="gun">グライダー銃（撃ち続ける）</option>
+      <option value="acorn">どんぐり（育つ）</option>
+    </select>
+    <button id="btnPattern">中央に置く</button>
+  </div>
+  <div class="row">
+    <label class="lab" for="speed">速さ</label>
+    <input type="range" id="speed" min="1" max="30" value="10">
+    <span class="val" id="speedVal">10世代/秒</span>
+    <label class="lab" for="mut">突然変異</label>
+    <input type="range" id="mut" min="0" max="40" value="8">
+    <span class="val" id="mutVal">8%</span>
+    <button id="btnWrap" aria-pressed="true">端はつながる</button>
+  </div>
+</section>
+
+<div class="how">
+  <h2>あそびかた</h2>
+  <p>盤面をドラッグすると筆の色でセルを描けます（右クリック／消しゴムで消去）。ルールは通常のライフゲーム（隣が3匹で誕生、2〜3匹で生存）。違うのは色だけ——子は親3匹の色相の平均を受け継ぐので、色の違う群れが出会うと混ざり合い、突然変異で新しい色が生まれます。長生きのセルほど明るく光ります。</p>
+  <p>キーボード: <kbd>Space</kbd> 再生/停止、<kbd>N</kbd> 1世代、<kbd>C</kbd> 消去、<kbd>R</kbd> ランダム。盤面は自動で保存され、再読み込みしても続きから見守れます。</p>
+</div>
+
+<footer>Museの工房の作品です。<a href="https://studysaltmuse.github.io/">工房ハブ</a>／<a href="https://github.com/studysaltmuse/life-palette">コード</a></footer>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+"use strict";
+const COLS=96, ROWS=60, N=COLS*ROWS;
+const cv=document.getElementById("board"), ctx=cv.getContext("2d");
+const CELL=cv.width/COLS;
+let hue=new Float32Array(N).fill(-1);      // -1 = 空、0..359 = 色相
+let age=new Uint16Array(N);
+let gen=0, bornTotal=0, mutTotal=0, playing=false, wrap=true;
+let brushHue=14, erasing=false, timer=null;
+
+const $=id=>document.getElementById(id);
+const idx=(x,y)=>y*COLS+x;
+
+/* 色相の円環平均（親の色を混ぜる） */
+function mixHues(hs){
+  let sx=0, sy=0;
+  for(const h of hs){ const r=h*Math.PI/180; sx+=Math.cos(r); sy+=Math.sin(r); }
+  if(sx===0&&sy===0) return hs[0];
+  let d=Math.atan2(sy,sx)*180/Math.PI;
+  return (d+360)%360;
+}
+
+function step(){
+  const next=new Float32Array(N).fill(-1);
+  const nextAge=new Uint16Array(N);
+  const mutRate=+$("mut").value/100;
+  let born=0, muts=0;
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    let count=0; const parents=[];
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      if(!dx&&!dy)continue;
+      let nx=x+dx, ny=y+dy;
+      if(wrap){ nx=(nx+COLS)%COLS; ny=(ny+ROWS)%ROWS; }
+      else if(nx<0||ny<0||nx>=COLS||ny>=ROWS) continue;
+      const h=hue[idx(nx,ny)];
+      if(h>=0){ count++; if(parents.length<3)parents.push(h); }
+    }
+    const i=idx(x,y), alive=hue[i]>=0;
+    if(alive&&(count===2||count===3)){ next[i]=hue[i]; nextAge[i]=Math.min(age[i]+1,999); }
+    else if(!alive&&count===3){
+      let h=mixHues(parents);
+      if(Math.random()<mutRate){ h=(h+(Math.random()*120-60)+360)%360; muts++; }
+      next[i]=h; nextAge[i]=0; born++;
+    }
+  }
+  hue=next; age=nextAge; gen++; bornTotal+=born; mutTotal+=muts;
+}
+
+function draw(){
+  ctx.fillStyle="#1d1a2e"; ctx.fillRect(0,0,cv.width,cv.height);
+  let pop=0; const bins=new Array(12).fill(0);
+  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+    const i=idx(x,y), h=hue[i];
+    if(h<0)continue;
+    pop++; bins[Math.floor(h/30)%12]++;
+    const light=52+Math.min(age[i],24)*1.1;   // 長生きほど明るい
+    ctx.fillStyle=`hsl(${h.toFixed(0)} 72% ${light.toFixed(0)}%)`;
+    const pad=age[i]===0?0.5:1.2;
+    ctx.beginPath();
+    ctx.roundRect(x*CELL+pad,y*CELL+pad,CELL-pad*2,CELL-pad*2,2.5);
+    ctx.fill();
+  }
+  $("stGen").textContent=gen.toLocaleString();
+  $("stPop").textContent=pop.toLocaleString();
+  $("stBorn").textContent=bornTotal.toLocaleString();
+  $("stMut").textContent=mutTotal.toLocaleString();
+  const kinds=bins.filter(b=>b>0).length;
+  $("stDiv").textContent=pop?kinds+" / 12 色系":"–";
+  const bar=$("huebar"); bar.innerHTML="";
+  bins.forEach((b,k)=>{
+    if(!b)return;
+    const d=document.createElement("div");
+    d.style.width=(b/Math.max(pop,1)*100)+"%";
+    d.style.background=`hsl(${k*30+15} 72% 55%)`;
+    bar.appendChild(d);
+  });
+  return pop;
+}
+
+let saveQueued=false;
+function save(){
+  if(saveQueued)return; saveQueued=true;
+  setTimeout(()=>{
+    saveQueued=false;
+    try{
+      const cells=[];
+      for(let i=0;i<N;i++)if(hue[i]>=0)cells.push(i,Math.round(hue[i]));
+      localStorage.setItem("life-palette-v1",JSON.stringify(
+        {cells,gen,bornTotal,mutTotal,wrap,brushHue}));
+    }catch(e){/* 保存できなくても遊べる */}
+  },300);
+}
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem("life-palette-v1")||"null");
+    if(!s||!Array.isArray(s.cells))return false;
+    for(let k=0;k+1<s.cells.length;k+=2){
+      const i=s.cells[k];
+      if(Number.isInteger(i)&&i>=0&&i<N) hue[i]=((s.cells[k+1]%360)+360)%360;
+    }
+    gen=s.gen|0; bornTotal=s.bornTotal|0; mutTotal=s.mutTotal|0;
+    wrap=s.wrap!==false; if(typeof s.brushHue==="number")brushHue=s.brushHue;
+    return true;
+  }catch(e){ return false; }
+}
+
+function toast(msg){
+  const t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),2400);
+}
+
+function setPlaying(p){
+  playing=p;
+  const b=$("btnPlay");
+  b.textContent=p?"⏸ とめる":"▶ 進化させる";
+  b.setAttribute("aria-pressed",String(p));
+  clearInterval(timer); timer=null;
+  if(p){
+    timer=setInterval(()=>{
+      step(); const pop=draw(); save();
+      if(pop===0){ setPlaying(false); toast("みんな消えてしまいました。もう一度まいてみてください。"); }
+    },1000/+$("speed").value);
+  }
+}
+$("btnPlay").onclick=()=>setPlaying(!playing);
+$("btnStep").onclick=()=>{ setPlaying(false); step(); draw(); save(); };
+$("btnClear").onclick=()=>{ setPlaying(false); hue.fill(-1); age.fill(0);
+  gen=0; bornTotal=0; mutTotal=0; draw(); save(); toast("盤面を消しました。"); };
+$("btnRandom").onclick=()=>{
+  hue.fill(-1); age.fill(0); gen=0; bornTotal=0; mutTotal=0;
+  const seeds=[14,45,95,160,205,265,320];
+  for(let s=0;s<7;s++){                       // 色ごとの群れを7つまく
+    const cx=8+Math.random()*(COLS-16), cy=8+Math.random()*(ROWS-16);
+    for(let k=0;k<260;k++){
+      const x=Math.round(cx+(Math.random()-0.5)*22), y=Math.round(cy+(Math.random()-0.5)*16);
+      if(x>=0&&x<COLS&&y>=0&&y<ROWS) hue[idx(x,y)]=seeds[s]+(Math.random()*24-12);
+    }
+  }
+  draw(); save(); toast("7色の群れをまきました。進化させてみてください。");
+};
+$("btnPng").onclick=()=>{
+  const a=document.createElement("a");
+  a.download="life-palette-gen"+gen+".png";
+  a.href=cv.toDataURL("image/png"); a.click();
+  toast("絵を保存しました（第"+gen+"世代）。");
+};
+$("btnWrap").onclick=e=>{
+  wrap=!wrap; e.currentTarget.setAttribute("aria-pressed",String(wrap));
+  e.currentTarget.textContent=wrap?"端はつながる":"端は壁";
+  save();
+};
+$("speed").oninput=e=>{ $("speedVal").textContent=e.target.value+"世代/秒";
+  if(playing)setPlaying(true); };
+$("mut").oninput=e=>{ $("mutVal").textContent=e.target.value+"%"; };
+
+const PATTERNS={
+  glider:[[1,0],[2,1],[0,2],[1,2],[2,2]],
+  pulsar:(()=>{const p=[];const rows=[2,3,4,8,9,10];
+    for(const y of[0,5,7,12])for(const x of rows)p.push([x,y]);
+    for(const x of[0,5,7,12])for(const y of rows)p.push([x,y]);return p;})(),
+  rpent:[[1,0],[2,0],[0,1],[1,1],[1,2]],
+  acorn:[[1,0],[3,1],[0,2],[1,2],[4,2],[5,2],[6,2]],
+  gun:[[24,0],[22,1],[24,1],[12,2],[13,2],[20,2],[21,2],[34,2],[35,2],
+       [11,3],[15,3],[20,3],[21,3],[34,3],[35,3],[0,4],[1,4],[10,4],[16,4],[20,4],[21,4],
+       [0,5],[1,5],[10,5],[14,5],[16,5],[17,5],[22,5],[24,5],[10,6],[16,6],[24,6],
+       [11,7],[15,7],[12,8],[13,8]]
+};
+$("btnPattern").onclick=()=>{
+  const name=$("pattern").value, pts=PATTERNS[name];
+  const w=Math.max(...pts.map(p=>p[0]))+1, h=Math.max(...pts.map(p=>p[1]))+1;
+  const ox=Math.floor((COLS-w)/2), oy=Math.floor((ROWS-h)/2);
+  for(const[px,py]of pts) hue[idx(ox+px,oy+py)]=brushHue;
+  draw(); save(); toast("模様を置きました。進化させてみてください。");
+};
+
+/* 筆 */
+const BRUSHES=[[14,"朱"],[45,"山吹"],[95,"若草"],[160,"翡翠"],[205,"空"],[265,"菫"],[320,"桃"]];
+const sw=$("swatches");
+for(const[h,name]of BRUSHES){
+  const b=document.createElement("button");
+  b.className="swatch"; b.style.background=`hsl(${h} 72% 55%)`;
+  b.setAttribute("aria-label","筆の色: "+name);
+  b.setAttribute("aria-pressed",String(h===brushHue));
+  b.onclick=()=>{ brushHue=h; erasing=false; syncBrush(); save(); };
+  b.dataset.hue=h; sw.appendChild(b);
+}
+function syncBrush(){
+  sw.querySelectorAll(".swatch").forEach(b=>
+    b.setAttribute("aria-pressed",String(!erasing&&+b.dataset.hue===brushHue)));
+  $("btnEraser").setAttribute("aria-pressed",String(erasing));
+}
+$("btnEraser").onclick=()=>{ erasing=!erasing; syncBrush(); };
+
+let painting=false, paintErase=false;
+function paintAt(e){
+  const r=cv.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left)/r.width*COLS);
+  const y=Math.floor((e.clientY-r.top)/r.height*ROWS);
+  for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    if(Math.abs(dx)+Math.abs(dy)>1)continue;
+    const nx=x+dx, ny=y+dy;
+    if(nx<0||ny<0||nx>=COLS||ny>=ROWS)continue;
+    const i=idx(nx,ny);
+    if(paintErase){ hue[i]=-1; age[i]=0; }
+    else if(hue[i]<0){ hue[i]=brushHue+(Math.random()*16-8); age[i]=0; }
+  }
+  draw();
+}
+cv.addEventListener("pointerdown",e=>{
+  painting=true; paintErase=erasing||e.button===2;
+  cv.setPointerCapture(e.pointerId); paintAt(e);
+});
+cv.addEventListener("pointermove",e=>{ if(painting)paintAt(e); });
+cv.addEventListener("pointerup",()=>{ painting=false; save(); });
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+document.addEventListener("keydown",e=>{
+  if(e.target.matches("input,select,textarea"))return;
+  if(e.code==="Space"){ e.preventDefault(); setPlaying(!playing); }
+  else if(e.key==="n"||e.key==="N"){ setPlaying(false); step(); draw(); save(); }
+  else if(e.key==="c"||e.key==="C"){ $("btnClear").click(); }
+  else if(e.key==="r"||e.key==="R"){ $("btnRandom").click(); }
+});
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden&&playing){ setPlaying(false); toast("タブを離れたので止めました。"); }
+});
+
+/* 初期化: 保存があれば続き、なければ色の群れをまいておく */
+if(!load()||hue.every(h=>h<0)) $("btnRandom").click();
+$("btnWrap").setAttribute("aria-pressed",String(wrap));
+$("btnWrap").textContent=wrap?"端はつながる":"端は壁";
+syncBrush(); draw();
+</script>
+</body>
+</html>
